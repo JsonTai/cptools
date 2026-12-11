@@ -3,6 +3,24 @@
   "version": "1.0.0",
   "description": "双色球 / 大乐透 智能选号与开奖比对工具（PWA）",
   "private": true,
+  "license": "MIT",
+  "author": "JsonTai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JsonTai/cptools.git"
+  },
+  "homepage": "https://a622ce6de7ac719fd.app.workbuddy.host/?sharecode=3ZAENUYIG2",
+  "bugs": {
+    "url": "https://github.com/JsonTai/cptools/issues"
+  },
+  "keywords": [
+    "lottery",
+    "双色球",
+    "大乐透",
+    "pwa",
+    "vue3",
+    "typescript"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite --host",
