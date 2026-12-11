@@ -28,7 +28,8 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
 
     private static final String ASSET_HOST = "appassets.androidplatform.net";
-    private static final String APP_URL = "https://" + ASSET_HOST + "/assets/index.html";
+    // 根路径映射：/index.html -> assets/index.html，/assets/x.js -> assets/assets/x.js
+    private static final String APP_URL = "https://" + ASSET_HOST + "/index.html";
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
@@ -42,7 +43,7 @@ public class MainActivity extends Activity {
 
         assetLoader = new WebViewAssetLoader.Builder()
                 .setDomain(ASSET_HOST)
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
         webView = new WebView(this);
