@@ -25,7 +25,9 @@
   "scripts": {
     "dev": "vite --host",
     "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "build:apk": "bash scripts/build-apk.sh",
+    "build:apk:release": "bash scripts/build-apk.sh release"
   },
   "dependencies": {
     "vue": "^3.5.13"

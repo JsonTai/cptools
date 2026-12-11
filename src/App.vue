@@ -209,6 +209,14 @@ function switchGame(g: GameType) {
 }
 
 onMounted(() => {
+  // Android 壳返回键：非选号页先切回选号页，返回 true 表示已处理
+  ;(window as any).__nativeBack = () => {
+    if (tab.value !== 0) {
+      tab.value = 0
+      return true
+    }
+    return false
+  }
   init()
   tickTimer = setInterval(() => { nowTick.value = Date.now() }, 1000)
 })

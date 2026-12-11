@@ -6,6 +6,8 @@ cptools 是一个面向彩民的小工具：基于真实历史开奖数据做冷
 
 **在线体验**：<https://a622ce6de7ac719fd.app.workbuddy.host/?sharecode=3ZAENUYIG2>（手机浏览器打开后可「添加到主屏幕」）
 
+**Android 安装包**：到 [Releases](https://github.com/JsonTai/cptools/releases) 下载 `cptools-1.0.0.apk` 直接安装（约 0.4 MB，纯离线运行）。iOS 用户请用上面的在线地址「添加到主屏幕」。
+
 > ⚠️ **理性购彩提示**：本工具仅供娱乐与号码记录使用，彩票开奖为独立随机事件，任何"分析/选号"策略都无法提高中奖概率。请理性购彩、量力而行，未满 18 周岁禁止购买彩票。
 
 ---
@@ -51,6 +53,7 @@ cptools 是一个面向彩民的小工具：基于真实历史开奖数据做冷
 | 离线 / 安装 | PWA（vite-plugin-pwa + Workbox） |
 | 数据存储 | localStorage（选号记录本地持久化） |
 | 数据获取 | 原生 fetch + 多源故障转移 |
+| 移动端 | Android WebView 壳（WebViewAssetLoader，单 Activity，资源内置） |
 
 ---
 
@@ -78,6 +81,10 @@ cptools/
 │   ├── types.ts
 │   ├── App.vue
 │   └── main.ts
+├── android/                 # Android WebView 壳工程
+│   ├── app/src/main/java/com/jsontai/cptools/MainActivity.java
+│   └── app/src/main/res/        # 图标、主题、应用名
+├── scripts/build-apk.sh     # 一键构建 APK
 ├── vite.config.ts          # PWA 配置
 └── package.json
 ```
@@ -120,6 +127,59 @@ npm run preview
 
 ---
 
+## 📱 打包 Android APK
+
+APK 是**单 Activity + WebView** 的壳，前端构建产物直接打进 `assets`，通过 `WebViewAssetLoader` 映射为 https 源。因此安装后**完全离线可用**，也不需要任何服务器。
+
+### 环境要求
+
+- JDK 17+
+- Android SDK（`platforms;android-34`、`build-tools;34.0.0`），设置 `ANDROID_HOME`
+- 首次构建 Gradle 会自动下载依赖
+
+### 一键构建
+
+```bash
+# Debug 版（自动用 debug 证书签名，可直接安装）
+npm run build:apk
+
+# Release 版（需要自己的 keystore）
+export RELEASE_STORE_FILE=/绝对路径/cptools-release.keystore
+export RELEASE_STORE_PASSWORD=你的密码
+export RELEASE_KEY_ALIAS=cptools
+export RELEASE_KEY_PASSWORD=你的密钥密码
+npm run build:apk:release
+```
+
+没有 keystore 时先生成一个：
+
+```bash
+keytool -genkeypair -v -keystore cptools-release.keystore -alias cptools \
+  -keyalg RSA -keysize 2048 -validity 10950
+```
+
+> ⚠️ keystore 是应用身份的凭证，**丢失后将无法覆盖安装升级**，请自行妥善保管，且不要提交到仓库（已在 `.gitignore` 中排除）。
+
+产物路径：`android/app/build/outputs/apk/release/app-release.apk`
+
+### 安装
+
+1. 把 APK 传到手机（微信文件传输 / 数据线 / 网盘均可）
+2. 点击安装，首次需允许「安装未知来源应用」
+3. 应用名显示为「幸运选号」，固定竖屏，支持 Android 7.0 及以上（建议 8.0+）
+
+### 与网页版的差异
+
+| 项 | 网页版（PWA） | APK |
+|---|---|---|
+| 安装方式 | 浏览器「添加到主屏幕」 | 直接安装 APK |
+| 离线 | Service Worker 缓存 | 资源内置，天然离线 |
+| 联网 | 需要 | 仅更新开奖数据时需要（失败自动用内置快照） |
+| 返回键 | 浏览器手势 | 非选号页先回选号页，再按退出 |
+| 更新 | 打开即自动更新 | 需重新安装新版本 APK |
+
+---
+
 ## 📡 数据来源
 
 应用启动时联网增量拉取最新开奖数据，失败时自动降级为内置快照（`src/data/history.json`，含各彩种 600 期历史）。
@@ -138,6 +198,7 @@ npm run preview
 1. 内置快照有更新时间，长期不联网分析数据会略微滞后（联网打开会自动更新）。
 2. 浮动奖（一、二等奖）金额随奖池浮动，取决于数据源是否提供当期奖金明细；无明细时显示"以官方公告为准"。
 3. 本工具不提供任何购彩、代购服务，也不保证任何中奖结果。
+4. Android 安装包为自签名版本，未上架任何应用商店；后续升级须用**同一个 keystore** 签名，否则无法覆盖安装。
 
 ---
 

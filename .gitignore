@@ -25,3 +25,13 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+
+# Android（Gradle / 构建产物 / 签名私钥）
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/*
+*.keystore
+*.jks
+
