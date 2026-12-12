@@ -21,6 +21,53 @@ const filter = computed({
 
 const filtered = computed(() => filter.value === 'all' ? props.records : props.records.filter(r => r.game === filter.value))
 
+type Mine = { main: number[]; sub: number[]; mainColor: 'red' | 'front'; subColor: 'blue' | 'back' }
+type Drawn = { main: number[]; sub: number[] }
+type Row = StoredRecord & { _mine: Mine; _draw: Drawn | null }
+
+// 旧记录只存了 drawNumbers 文本，这里兜底解析出开奖号码，保证升级后历史记录也能标记
+function parseDrawNumbers(game: 'ssq' | 'dlt', text: string): Drawn | null {
+  const pick = (s: string) => (s.match(/\d{1,2}/g) ?? []).map(Number)
+  if (game === 'ssq') {
+    const m = text.match(/红([\d\s]+?)蓝\s*(\d{1,2})/)
+    if (m) return { main: pick(m[1]), sub: [Number(m[2])] }
+  } else {
+    const m = text.match(/前区([\d\s]+?)后区([\d\s]+)/)
+    if (m) return { main: pick(m[1]), sub: pick(m[2]) }
+  }
+  return null
+}
+
+function drawNumsOf(r: StoredRecord): Drawn | null {
+  const res = r.result
+  if (!res) return null
+  if (r.game === 'ssq') {
+    if (res.drawRed && res.drawBlue != null) return { main: res.drawRed, sub: [res.drawBlue] }
+  } else {
+    if (res.drawFront && res.drawBack) return { main: res.drawFront, sub: res.drawBack }
+  }
+  return parseDrawNumbers(r.game, res.drawNumbers)
+}
+
+const rows = computed<Row[]>(() => filtered.value.map(r => ({
+  ...r,
+  _mine: numsOf(r),
+  _draw: r.checked && r.result ? drawNumsOf(r) : null,
+})))
+
+function isHit(r: Row, n: number, kind: 'main' | 'sub') {
+  if (!r._draw) return false
+  return (kind === 'main' ? r._draw.main : r._draw.sub).includes(n)
+}
+
+function hitText(r: Row) {
+  const res = r.result
+  if (!res) return ''
+  return r.game === 'ssq'
+    ? `红球命中 ${res.redHit ?? 0}/6 · 蓝球${res.blueHit ? '命中' : '未中'}`
+    : `前区命中 ${res.frontHit ?? 0}/5 · 后区命中 ${res.backHit ?? 0}/2`
+}
+
 // 统计汇总（随筛选联动）
 const stats = computed(() => {
   const list = filtered.value
@@ -141,7 +188,7 @@ function levelColor(level: number) {
 
     <!-- 记录列表 -->
     <div v-else class="mx-4 mt-4 space-y-3">
-      <div v-for="r in filtered" :key="r.id" class="rounded-2xl bg-white p-4 shadow-card">
+      <div v-for="r in rows" :key="r.id" class="rounded-2xl bg-white p-4 shadow-card">
         <!-- 头部 -->
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
@@ -156,26 +203,46 @@ function levelColor(level: number) {
           </button>
           <span v-else class="text-xs text-slate-400">确认删除？</span>
         </div>
-        <!-- 号码 -->
+        <!-- 我的号码（开奖后逐球标记命中：金边 + 勾） -->
         <div class="flex flex-wrap items-center gap-1.5">
-          <span v-for="n in numsOf(r).main" :key="'m'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
-            :class="numsOf(r).mainColor === 'red' ? 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]' : 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]'">{{ String(n).padStart(2,'0') }}</span>
+          <span v-if="r._draw" class="text-[10px] text-slate-400 w-7 shrink-0">我的</span>
+          <span v-for="n in r._mine.main" :key="'m'+n" class="relative w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
+            :class="isHit(r, n, 'main') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]'">
+            {{ String(n).padStart(2,'0') }}
+            <span v-if="isHit(r, n, 'main')" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-white text-[9px] font-bold leading-none flex items-center justify-center ring-1 ring-white">✓</span>
+          </span>
           <span class="text-slate-300 mx-1">|</span>
-          <span v-for="n in numsOf(r).sub" :key="'s'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]">{{ String(n).padStart(2,'0') }}</span>
+          <span v-for="n in r._mine.sub" :key="'s'+n" class="relative w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
+            :class="isHit(r, n, 'sub') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]'">
+            {{ String(n).padStart(2,'0') }}
+            <span v-if="isHit(r, n, 'sub')" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-white text-[9px] font-bold leading-none flex items-center justify-center ring-1 ring-white">✓</span>
+          </span>
         </div>
         <!-- 开奖状态/结果 -->
         <div class="mt-3 pt-3 border-t border-slate-100">
-          <div v-if="r.checked && r.result" class="flex items-center justify-between">
-            <div>
+          <div v-if="r.checked && r.result" class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
               <div class="text-sm font-semibold" :class="levelColor(r.result.level)">
                 {{ r.result.won ? r.result.prizeName : '未中奖' }}
                 <span v-if="r.result.won && r.result.amount > 0" class="ml-1 text-base font-num">¥{{ r.result.amount.toLocaleString() }}</span>
                 <span v-else-if="r.result.won" class="ml-1 text-xs font-normal text-slate-400">浮动奖 · 以官方公告为准</span>
                 <span v-if="r.result.addonAmount && r.result.addonAmount > 0" class="ml-1 text-xs text-amber-600">+追加 ¥{{ r.result.addonAmount.toLocaleString() }}</span>
               </div>
-              <div class="text-xs text-slate-400 mt-1">{{ r.result.drawNumbers }}</div>
+              <!-- 开奖号码逐球展示，命中的同样用金边呼应 -->
+              <div v-if="r._draw" class="mt-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] text-slate-400 w-7 shrink-0">开奖</span>
+                  <span v-for="n in r._draw.main" :key="'dm'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
+                    :class="isHit(r, n, 'main') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : r.game === 'ssq' ? 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]' : 'bg-gradient-to-b from-[#ff8a80] to-[#d84315]'">{{ String(n).padStart(2,'0') }}</span>
+                  <span class="text-slate-300 mx-1">|</span>
+                  <span v-for="n in r._draw.sub" :key="'ds'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
+                    :class="isHit(r, n, 'sub') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]'">{{ String(n).padStart(2,'0') }}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-1.5">{{ hitText(r) }} <span class="text-amber-600">· 金边为命中号码</span></div>
+              </div>
+              <div v-else class="text-xs text-slate-400 mt-1">{{ r.result.drawNumbers }}</div>
             </div>
-            <span class="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500">已开奖</span>
+            <span class="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500 shrink-0">已开奖</span>
           </div>
           <div v-else class="flex items-center justify-between">
             <div class="text-xs text-slate-400">{{ r.result ? '该期未查到开奖结果' : '等待开奖 · 开奖后可查询中奖情况' }}</div>

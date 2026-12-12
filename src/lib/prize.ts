@@ -79,6 +79,7 @@ export function checkWin(record: PickRecord, draw: DrawInfo): WinResult {
       amount: j ? prizeAmount(draw, j.level, 'ssq') : 0,
       redHit: rh, blueHit: bh ? 1 : 0,
       drawNumbers: `红 ${fmtNums(draw.red ?? [])} 蓝 ${String(draw.blue).padStart(2, '0')}`,
+      drawRed: draw.red ?? [], drawBlue: draw.blue,
     }
   } else {
     const fh = (record.front ?? []).filter(n => (draw.front ?? []).includes(n)).length
@@ -97,6 +98,7 @@ export function checkWin(record: PickRecord, draw: DrawInfo): WinResult {
       addonAmount,
       frontHit: fh, backHit: bh,
       drawNumbers: `前区 ${fmtNums(draw.front ?? [])} 后区 ${fmtNums(draw.back ?? [])}`,
+      drawFront: draw.front ?? [], drawBack: draw.back ?? [],
     }
   }
   return result

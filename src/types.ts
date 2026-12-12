@@ -56,6 +56,11 @@ export interface WinResult {
   frontHit?: number
   backHit?: number
   drawNumbers: string
+  // 开奖号码明细（用于逐球标记命中；旧记录由 drawNumbers 解析兜底）
+  drawRed?: number[]
+  drawBlue?: number
+  drawFront?: number[]
+  drawBack?: number[]
 }
 
 export interface DrawInfo {
