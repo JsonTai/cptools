@@ -314,5 +314,8 @@ export function currentIssue(game: GameType, data: HistoryData): { no: string; d
   }
   const issueNum = parseInt(latest.no, 10) + Math.max(1, span)
   const no = String(issueNum).padStart(latest.no.length, '0')
-  return { no, drawDate: target, settled: false }
+  // target 只带日期（00:00），倒计时必须对齐到实际开奖时刻 21:15
+  const drawDate = new Date(target)
+  drawDate.setHours(DRAW_HOUR, DRAW_MIN, 0, 0)
+  return { no, drawDate, settled: false }
 }

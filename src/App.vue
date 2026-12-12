@@ -159,11 +159,14 @@ function closeWinPopup() {
 }
 
 function savePick(p: SavePayload) {
+  // 用本地日期，避免 toISOString() 的 UTC 偏移导致记录日期错一天
+  const dd = issue.value.drawDate
+  const targetDate = `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`
   const rec: StoredRecord = {
     id: genId(),
     game: game.value,
     targetNo: issue.value.no,
-    targetDate: issue.value.drawDate.toISOString().slice(0, 10),
+    targetDate,
     createdAt: Date.now(),
     addon: game.value === 'dlt' ? p.addon : false,
     source: 'generated',
