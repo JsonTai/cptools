@@ -204,16 +204,16 @@ function levelColor(level: number) {
           <span v-else class="text-xs text-slate-400">确认删除？</span>
         </div>
         <!-- 我的号码（开奖后逐球标记命中：金边 + 勾） -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span v-if="r._draw" class="text-[10px] text-slate-400 w-7 shrink-0">我的</span>
-          <span v-for="n in r._mine.main" :key="'m'+n" class="relative w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
-            :class="isHit(r, n, 'main') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]'">
+        <div class="flex flex-nowrap items-center gap-1">
+          <span v-if="r._draw" class="text-[10px] text-slate-400 w-6 shrink-0">我的</span>
+          <span v-for="n in r._mine.main" :key="'m'+n" class="relative w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball bg-gradient-to-b from-[#ff6a6a] to-[#c62828]"
+            :class="isHit(r, n, 'main') ? 'ring-2 ring-amber-400 ring-offset-1' : ''">
             {{ String(n).padStart(2,'0') }}
             <span v-if="isHit(r, n, 'main')" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-white text-[9px] font-bold leading-none flex items-center justify-center ring-1 ring-white">✓</span>
           </span>
-          <span class="text-slate-300 mx-1">|</span>
-          <span v-for="n in r._mine.sub" :key="'s'+n" class="relative w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
-            :class="isHit(r, n, 'sub') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]'">
+          <span class="text-slate-300 mx-0.5 shrink-0">|</span>
+          <span v-for="n in r._mine.sub" :key="'s'+n" class="relative w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]"
+            :class="isHit(r, n, 'sub') ? 'ring-2 ring-amber-400 ring-offset-1' : ''">
             {{ String(n).padStart(2,'0') }}
             <span v-if="isHit(r, n, 'sub')" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-white text-[9px] font-bold leading-none flex items-center justify-center ring-1 ring-white">✓</span>
           </span>
@@ -230,15 +230,13 @@ function levelColor(level: number) {
               </div>
               <!-- 开奖号码逐球展示，命中的同样用金边呼应 -->
               <div v-if="r._draw" class="mt-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[10px] text-slate-400 w-7 shrink-0">开奖</span>
-                  <span v-for="n in r._draw.main" :key="'dm'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
-                    :class="isHit(r, n, 'main') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : r.game === 'ssq' ? 'bg-gradient-to-b from-[#ff6a6a] to-[#c62828]' : 'bg-gradient-to-b from-[#ff8a80] to-[#d84315]'">{{ String(n).padStart(2,'0') }}</span>
-                  <span class="text-slate-300 mx-1">|</span>
-                  <span v-for="n in r._draw.sub" :key="'ds'+n" class="w-8 h-8 rounded-full flex items-center justify-center font-num font-bold text-xs text-white shadow-ball"
-                    :class="isHit(r, n, 'sub') ? 'bg-gradient-to-b from-[#ffc266] to-[#ef6c00] ring-2 ring-amber-400 ring-offset-1' : 'bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]'">{{ String(n).padStart(2,'0') }}</span>
+                <div class="flex flex-nowrap items-center gap-1">
+                  <span class="text-[10px] text-slate-400 w-6 shrink-0">开奖</span>
+                  <span v-for="n in r._draw.main" :key="'dm'+n" class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-num font-bold text-[10px] text-white shadow-ball bg-gradient-to-b from-[#ff6a6a] to-[#c62828]">{{ String(n).padStart(2,'0') }}</span>
+                  <span class="text-slate-300 mx-0.5 shrink-0">|</span>
+                  <span v-for="n in r._draw.sub" :key="'ds'+n" class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-num font-bold text-[10px] text-white shadow-ball bg-gradient-to-b from-[#5aa9ff] to-[#0d47a1]">{{ String(n).padStart(2,'0') }}</span>
                 </div>
-                <div class="text-[11px] text-slate-500 mt-1.5">{{ hitText(r) }} <span class="text-amber-600">· 金边为命中号码</span></div>
+                <div class="text-[11px] text-slate-500 mt-1.5">{{ hitText(r) }} <span class="text-amber-600">· 我的号码中金边为命中</span></div>
               </div>
               <div v-else class="text-xs text-slate-400 mt-1">{{ r.result.drawNumbers }}</div>
             </div>
