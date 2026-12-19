@@ -32,6 +32,8 @@ const subNums = ref<number[]>([])
 const addon = ref(false)
 const result = ref<WinResult | null>(null)
 const showResult = ref(false)
+// 弹窗展示的开奖号必须与判奖所用的 detail 一致，不能拿内置快照的号码
+const calcDraw = ref<{ main: number[]; sub: number[] }>({ main: [], sub: [] })
 const calculating = ref(false)
 const ocrMsg = ref('')
 const showPicker = ref(false)
@@ -42,6 +44,7 @@ watch(() => props.game, () => {
   subNums.value = []
   result.value = null
   showResult.value = false
+  calcDraw.value = { main: [], sub: [] }
   ocrMsg.value = ''
   showPicker.value = false
 }, { immediate: true })
@@ -82,6 +85,10 @@ async function doCalc() {
     let detail = await fetchDrawDetail(props.game, selectedNo.value)
     if (!detail) detail = detailFromSnapshot(props.game, selectedNo.value, props.history)
     if (!detail) { ocrMsg.value = '未找到该期开奖数据'; return }
+    // 弹窗展示与判奖共用同一份开奖数据
+    calcDraw.value = props.game === 'ssq'
+      ? { main: detail.red ?? [], sub: detail.blue != null ? [detail.blue] : [] }
+      : { main: detail.front ?? [], sub: detail.back ?? [] }
     const fakeRecord = props.game === 'ssq'
       ? { id: '', game: 'ssq' as const, red: mainNums.value, blue: subNums.value[0], targetNo: selectedNo.value, targetDate: detail.date, createdAt: 0, source: 'manual' as const }
       : { id: '', game: 'dlt' as const, front: mainNums.value, back: subNums.value, addon: addon.value, targetNo: selectedNo.value, targetDate: detail.date, createdAt: 0, source: 'manual' as const }
@@ -172,8 +179,8 @@ function onAgain() {
       :date="selectedDraw?.date ?? ''"
       :my-main="mainNums"
       :my-sub="subNums"
-      :draw-main="selectedDraw ? numsOf(selectedDraw).main : []"
-      :draw-sub="selectedDraw ? numsOf(selectedDraw).sub : []"
+      :draw-main="calcDraw.main"
+      :draw-sub="calcDraw.sub"
       :result="result ?? { won: false, prizeName: '', level: 0, amount: 0, drawNumbers: '' }"
       @close="showResult = false"
       @again="onAgain"

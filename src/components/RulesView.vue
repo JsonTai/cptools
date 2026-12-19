@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { GameType, HistoryData } from '../types'
 import { prizeRuleList } from '../lib/prize'
 import CalculatorView from './CalculatorView.vue'
@@ -7,8 +7,9 @@ import type { CalcSavePayload } from './CalcResultDialog.vue'
 
 const props = defineProps<{ game: GameType; history: HistoryData }>()
 const emit = defineEmits<{ (e: 'save-record', payload: CalcSavePayload): void }>()
-const rules = ref(prizeRuleList(props.game))
-const gameName = props.game === 'ssq' ? '双色球' : '超级大乐透'
+// 必须用 computed：切换彩种时 props.game 变化，ref 只在创建时取一次值
+const rules = computed(() => prizeRuleList(props.game))
+const gameName = computed(() => props.game === 'ssq' ? '双色球' : '超级大乐透')
 </script>
 
 <template>
