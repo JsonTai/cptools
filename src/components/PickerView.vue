@@ -165,7 +165,7 @@ const modeText = computed(() => ({ random: '均匀 · 结构约束', hot: '偏�
     </div>
 
     <!-- 今日推荐（模型 v3） -->
-    <DailyPickCard :today-key="todayKey" :added="dailyAdded" @add="onAddDaily" />
+    <DailyPickCard :game="game" :today-key="todayKey" :added="dailyAdded" @add="onAddDaily" />
 
     <!-- 生成模式 -->
     <div class="mx-4 mt-3">
