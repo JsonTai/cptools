@@ -34,7 +34,9 @@ export interface PickRecord {
   checked?: boolean
   result?: WinResult | null
   addon?: boolean  // 大乐透是否追加
-  source: 'generated' | 'manual'
+  source: 'generated' | 'manual' | 'daily'
+  /** 每日推荐来源日期（YYYY-MM-DD），仅 source=daily 时存在 */
+  dailyDate?: string
 }
 
 export interface PrizeRule {

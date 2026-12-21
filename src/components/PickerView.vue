@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import type { GameType } from '../types'
 import { weightedPick, type AnalysisResult } from '../lib/analysis'
+import { sampleTicket } from '../lib/model'
 import LotteryBall from './LotteryBall.vue'
+import DailyPickCard from './DailyPickCard.vue'
 
 const props = defineProps<{
   game: GameType
@@ -11,8 +13,13 @@ const props = defineProps<{
   drawDateText: string
   countdown?: string
   saving?: boolean
+  todayKey: string
+  dailyAdded: Record<GameType, boolean>
 }>()
-const emit = defineEmits<{ (e: 'save', payload: SavePayload): void }>()
+const emit = defineEmits<{
+  (e: 'save', payload: SavePayload): void
+  (e: 'save-daily', payload: { game: GameType; main: number[]; sub: number[] }): void
+}>()
 
 export interface SavePayload {
   main: number[]
@@ -60,9 +67,16 @@ function randomDisplay(count: number, max: number): number[] {
 function generate() {
   const a = props.analysis
   let main: number[]
-  if (a) main = weightedPick(a.stats, mainCount.value, mode.value, mainMax.value)
-  else main = pickRandom(mainCount.value, mainMax.value)
-  const sub = pickRandom(subCount.value, subMax.value)
+  let sub: number[]
+  if (mode.value === 'random') {
+    // CC-OPT v3：单注最优 = 结构合法集合内均匀抽样
+    const t = sampleTicket(props.game)
+    main = t.main
+    sub = t.sub
+  } else {
+    main = a ? weightedPick(a.stats, mainCount.value, mode.value, mainMax.value) : pickRandom(mainCount.value, mainMax.value)
+    sub = pickRandom(subCount.value, subMax.value)
+  }
 
   // 尊重"减少动态效果"：直接落定
   if (prefersReducedMotion()) {
@@ -126,7 +140,11 @@ function doSave() {
   emit('save', { main: [...mainNums.value], sub: [...subNums.value], addon: addon.value })
 }
 
-const modeText = computed(() => ({ random: '纯随机', hot: '偏热号', cold: '偏冷号', balance: '均衡' }[mode.value]))
+function onAddDaily(payload: { game: GameType; main: number[]; sub: number[] }) {
+  emit('save-daily', payload)
+}
+
+const modeText = computed(() => ({ random: '均匀 · 结构约束', hot: '偏热号', cold: '偏冷号', balance: '均衡' }[mode.value]))
 </script>
 
 <template>
@@ -145,6 +163,9 @@ const modeText = computed(() => ({ random: '纯随机', hot: '偏热号', cold: 
         <div v-if="countdown" class="text-[10px] text-amber-200 mt-0.5">距开奖 {{ countdown }}</div>
       </div>
     </div>
+
+    <!-- 今日推荐（模型 v3） -->
+    <DailyPickCard :today-key="todayKey" :added="dailyAdded" @add="onAddDaily" />
 
     <!-- 生成模式 -->
     <div class="mx-4 mt-3">

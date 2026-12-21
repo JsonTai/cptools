@@ -4,6 +4,7 @@ import type { GameType, HistoryData } from './types'
 import { getBuiltin, loadHistory, currentIssue, fetchDrawDetail, detailFromSnapshot, prefetchDrawStore, getDrawCached } from './lib/datasource'
 import { analyzeSSQ, analyzeDLT } from './lib/analysis'
 import { checkWin } from './lib/prize'
+import { localDateKey } from './lib/model'
 import { loadRecords, saveRecords, genId, claimWinShown, loadShownWins, type StoredRecord } from './lib/storage'
 import PickerView from './components/PickerView.vue'
 import AnalysisView from './components/AnalysisView.vue'
@@ -50,6 +51,12 @@ const drawDateText = computed(() => {
 // 开奖倒计时
 const nowTick = ref(Date.now())
 let tickTimer: ReturnType<typeof setInterval> | null = null
+/** 本地日期（每日推荐的确定性种子；跨天自动更新） */
+const todayKey = computed(() => localDateKey(new Date(nowTick.value)))
+const dailyAdded = computed<Record<GameType, boolean>>(() => ({
+  ssq: records.value.some(r => r.source === 'daily' && r.game === 'ssq' && r.dailyDate === todayKey.value),
+  dlt: records.value.some(r => r.source === 'daily' && r.game === 'dlt' && r.dailyDate === todayKey.value),
+}))
 const countdownText = computed(() => {
   const diff = issue.value.drawDate.getTime() - nowTick.value
   if (diff <= 0) return '即将开奖'
@@ -180,6 +187,30 @@ function savePick(p: SavePayload) {
   gameFilter.value = game.value
 }
 
+/** 将每日推荐加入记录（按目标彩种的当前在售期号） */
+function saveDaily(p: { game: GameType; main: number[]; sub: number[] }) {
+  if (dailyAdded.value[p.game]) return
+  const g = p.game
+  const iss = currentIssue(g, history.value)
+  const dd = iss.drawDate
+  const targetDate = `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`
+  const rec: StoredRecord = {
+    id: genId(),
+    game: g,
+    targetNo: iss.no,
+    targetDate,
+    createdAt: Date.now(),
+    addon: false,
+    source: 'daily',
+    dailyDate: todayKey.value,
+    checked: false,
+    result: null,
+  }
+  if (g === 'ssq') { rec.red = [...p.main]; rec.blue = p.sub[0] }
+  else { rec.front = [...p.main]; rec.back = [...p.sub] }
+  records.value.unshift(rec)
+}
+
 function deleteRec(id: string) {
   records.value = records.value.filter(r => r.id !== id)
 }
@@ -258,7 +289,7 @@ onUnmounted(() => {
 
     <!-- 内容区（顶部与底部固定，各页面自行管理滚动） -->
     <main class="flex-1 min-h-0">
-      <PickerView v-if="tab === 0" :game="game" :analysis="analysis" :current-no="issue.no" :draw-date-text="drawDateText" :countdown="countdownText" @save="savePick" />
+      <PickerView v-if="tab === 0" :game="game" :analysis="analysis" :current-no="issue.no" :draw-date-text="drawDateText" :countdown="countdownText" :today-key="todayKey" :daily-added="dailyAdded" @save="savePick" @save-daily="saveDaily" />
       <AnalysisView v-else-if="tab === 1" :game="game" :analysis="analysis" :history="history" />
       <RecordsView v-else-if="tab === 2" :records="records" v-model:game-filter="gameFilter" :checking="checking" :online="online" @check="checkAll" @delete="deleteRec" />
       <RulesView v-else :game="game" :history="history" @save-record="saveCalcRecord" />
