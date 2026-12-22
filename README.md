@@ -4,9 +4,7 @@
 
 cptools 是一个面向彩民的小工具：基于真实历史开奖数据做冷热号 / 遗漏 / 走势分析，按 **CC-OPT v3 模型**生成选号；保存选号记录后自动核对开奖结果、判定奖级与奖金。每天还会为双色球、大乐透各推荐一注「今日最优号」，可一键加入记录。无需后端服务器，安装到手机主屏幕即可像原生 App 一样使用。
 
-**在线体验**：<https://a622ce6de7ac719fd.app.workbuddy.host/?sharecode=3ZAENUYIG2>（手机浏览器打开后可「添加到主屏幕」）
-
-**Android 安装包**：到 [Releases](https://github.com/JsonTai/cptools/releases) 下载最新版 `cptools-1.0.7.apk` 直接安装（约 0.4 MB，纯离线运行）。iOS 用户请用上面的在线地址「添加到主屏幕」。
+**Android 安装包**：到 [Releases](https://github.com/JsonTai/cptools/releases) 下载最新版 `cptools-1.0.7.apk` 直接安装（约 0.4 MB，纯离线运行）。
 
 **当前版本**：v1.0.7 —— 开奖到点/跨天自动推进期号与倒计时并自动刷新开奖结果；修复双色球规则文案与算奖追加标记；首屏/查开奖/算奖改为本地优先，弱网更快；内置快照更新至 2026-12-22。
 
