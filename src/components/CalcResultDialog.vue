@@ -11,6 +11,7 @@ const props = defineProps<{
   mySub: number[]
   drawMain: number[]
   drawSub: number[]
+  addon?: boolean
   result: WinResult
 }>()
 export interface CalcSavePayload {
@@ -19,6 +20,7 @@ export interface CalcSavePayload {
   date: string
   main: number[]
   sub: number[]
+  addon?: boolean
   result: WinResult
 }
 const emit = defineEmits<{
@@ -34,6 +36,7 @@ function doSave() {
     date: props.date,
     main: [...props.myMain],
     sub: [...props.mySub],
+    addon: !!props.addon,
     result: props.result,
   })
 }

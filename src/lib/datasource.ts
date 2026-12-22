@@ -2,6 +2,8 @@ import historyRaw from '../data/history.json'
 import type { HistoryData, SSQDraw, DLTDraw, DrawInfo, GameType } from '../types'
 
 const BUILTIN = historyRaw as HistoryData
+/** 内置快照数据日期（用于提示离线数据的时效） */
+export const SNAPSHOT_DATE = BUILTIN.updatedAt || ''
 
 const LEVEL_NAMES = ['', '一等奖', '二等奖', '三等奖', '四等奖', '五等奖', '六等奖', '七等奖', '八等奖', '九等奖']
 
@@ -44,7 +46,7 @@ export function getBuiltin(): HistoryData {
 }
 
 /** 带超时的 fetch（防止某个通道卡死拖累整体） */
-async function fetchWithTimeout(url: string, ms = 8000): Promise<Response> {
+async function fetchWithTimeout(url: string, ms = 6000): Promise<Response> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), ms)
   try {
@@ -190,39 +192,60 @@ function merge<T extends { no: string }>(old: T[], fresh: T[], size = 600): T[] 
   return [...map.values()].sort((a, b) => b.no.localeCompare(a.no)).slice(0, size)
 }
 
+/** 给整条加载链加总截止时间，避免多源串联时首屏“加载中”拖太久 */
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('deadline exceeded')), ms)
+    p.then(
+      v => { clearTimeout(timer); resolve(v) },
+      e => { clearTimeout(timer); reject(e) },
+    )
+  })
+}
+
 /** 顶层加载：多源故障转移，全部失败则回退内置快照 */
 export async function loadHistory(): Promise<LoadResult> {
   const builtin = getBuiltin()
   const online = { ssq: false, dlt: false }
-  const msgs: string[] = []
+  const msgs: Record<GameType, string> = {
+    ssq: `双色球内置数据${SNAPSHOT_DATE ? `(截至${SNAPSHOT_DATE})` : ''}`,
+    dlt: `大乐透内置数据${SNAPSHOT_DATE ? `(截至${SNAPSHOT_DATE})` : ''}`,
+  }
   let ssq = builtin.ssq
   let dlt = builtin.dlt
 
-  // 双色球：实时数据集 → 归档数据集 → 官方接口
-  const ssqLoaders = buildLoaders('ssq', SSQ_SOURCES, 30)
-  ssqLoaders.push({ name: '中彩网', load: () => fetchSSQLegacy(30) })
-  try {
-    const r = await trySources(ssqLoaders)
-    ssq = merge(builtin.ssq, r.data as SSQDraw[])
-    online.ssq = true
-    lastSource.ssq = r.source
-    msgs.push(`双色球已更新(${r.source})`)
-  } catch { lastSource.ssq = '内置快照'; msgs.push('双色球使用内置数据') }
+  const loadSSQ = async () => {
+    // 双色球：实时数据集 → 归档数据集 → 官方接口
+    const ssqLoaders = buildLoaders('ssq', SSQ_SOURCES, 30)
+    ssqLoaders.push({ name: '中彩网', load: () => fetchSSQLegacy(30) })
+    try {
+      const r = await withDeadline(trySources(ssqLoaders), 12000)
+      ssq = merge(builtin.ssq, r.data as SSQDraw[])
+      online.ssq = true
+      lastSource.ssq = r.source
+      msgs.ssq = `双色球已更新(${r.source})`
+    } catch { lastSource.ssq = '内置快照' }
+  }
 
-  // 大乐透：官方接口 → 归档数据集
-  try {
-    const r = await trySources(buildLoaders('dlt', DLT_SOURCES, 30))
-    dlt = merge(builtin.dlt, r.data as DLTDraw[])
-    online.dlt = true
-    lastSource.dlt = r.source
-    msgs.push(`大乐透已更新(${r.source})`)
-    // 官方接口无奖金明细，后台补拉数据集填充奖金缓存
-    if (r.source === '体彩官方') {
-      trySources(buildLoaders('dlt', DLT_SOURCES.slice(1), 30)).catch(() => {})
-    }
-  } catch { lastSource.dlt = '内置快照'; msgs.push('大乐透使用内置数据') }
+  const loadDLT = async () => {
+    // 大乐透：官方接口 → 归档数据集
+    try {
+      const r = await withDeadline(trySources(buildLoaders('dlt', DLT_SOURCES, 30)), 12000)
+      dlt = merge(builtin.dlt, r.data as DLTDraw[])
+      online.dlt = true
+      lastSource.dlt = r.source
+      msgs.dlt = `大乐透已更新(${r.source})`
+      // 官方接口无奖金明细，后台补拉数据集填充奖金缓存
+      if (r.source === '体彩官方') {
+        withDeadline(trySources(buildLoaders('dlt', DLT_SOURCES.slice(1), 30)), 12000).catch(() => {})
+      }
+    } catch { lastSource.dlt = '内置快照' }
+  }
 
-  return { data: { ...builtin, ssq, dlt }, online, message: msgs.join(' · ') }
+  // 两个彩种互不依赖，并行加载（最坏耗时取两者中较大者而非相加）
+  await Promise.all([loadSSQ(), loadDLT()])
+
+  return { data: { ...builtin, ssq, dlt }, online, message: [msgs.ssq, msgs.dlt].join(' · ') }
 }
 
 /** 并发预取两个彩种的数据集到缓存（一次加载，供批量比对复用） */
@@ -282,13 +305,12 @@ function nextDrawDay(from: Date, days: number[]): Date {
  * 即使历史数据滞后（联网失败用旧快照），也按日期推算跨越的开奖期数，
  * 避免期号停在已开奖的旧期。
  */
-export function currentIssue(game: GameType, data: HistoryData): { no: string; drawDate: Date; settled: boolean } {
+export function currentIssue(game: GameType, data: HistoryData, now: Date = new Date()): { no: string; drawDate: Date; settled: boolean } {
   const list = game === 'ssq' ? data.ssq : data.dlt
   const latest = list[0]
   const days = game === 'ssq' ? SSQ_DAYS : DLT_DAYS
-  if (!latest) return { no: '', drawDate: new Date(), settled: false }
+  if (!latest) return { no: '', drawDate: new Date(now), settled: false }
 
-  const now = new Date()
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
   const drawMoment = new Date(now)

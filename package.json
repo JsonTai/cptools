@@ -1,6 +1,6 @@
 {
   "name": "cptools",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "双色球 / 大乐透 智能选号与开奖比对工具（PWA）",
   "private": true,
   "license": "MIT",
@@ -28,7 +28,8 @@
     "preview": "vite preview --host",
     "build:apk": "bash scripts/build-apk.sh",
     "build:apk:release": "bash scripts/build-apk.sh release",
-    "test": "node scripts/test-model.mjs"
+    "test": "node scripts/test-model.mjs && node scripts/test-core.mjs",
+    "refresh:data": "node scripts/refresh-history.mjs"
   },
   "dependencies": {
     "vue": "^3.5.13"

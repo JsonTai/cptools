@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { GameType, HistoryData, WinResult, SSQDraw, DLTDraw } from '../types'
 import { checkWin } from '../lib/prize'
-import { detailFromSnapshot, fetchDrawDetail } from '../lib/datasource'
+import { detailFromSnapshot, fetchDrawDetail, getDrawCached } from '../lib/datasource'
 import LotteryBall from './LotteryBall.vue'
 import CalcResultDialog from './CalcResultDialog.vue'
 import type { CalcSavePayload } from './CalcResultDialog.vue'
@@ -81,9 +81,18 @@ async function doCalc() {
   if (!canCalc.value) return
   calculating.value = true
   result.value = null
+  ocrMsg.value = ''
   try {
-    let detail = await fetchDrawDetail(props.game, selectedNo.value)
-    if (!detail) detail = detailFromSnapshot(props.game, selectedNo.value, props.history)
+    // 本地优先：缓存/内置快照命中时立即出结果，不等待网络
+    let detail = getDrawCached(props.game, selectedNo.value)
+      ?? detailFromSnapshot(props.game, selectedNo.value, props.history)
+    if (!detail) {
+      // 本地缺失时再联网拉取，最多等 6 秒，失败仍回退快照
+      detail = await Promise.race([
+        fetchDrawDetail(props.game, selectedNo.value),
+        new Promise<null>(res => setTimeout(() => res(null), 6000)),
+      ]) ?? detailFromSnapshot(props.game, selectedNo.value, props.history)
+    }
     if (!detail) { ocrMsg.value = '未找到该期开奖数据'; return }
     // 弹窗展示与判奖共用同一份开奖数据
     calcDraw.value = props.game === 'ssq'
@@ -179,6 +188,7 @@ function onAgain() {
       :date="selectedDraw?.date ?? ''"
       :my-main="mainNums"
       :my-sub="subNums"
+      :addon="addon"
       :draw-main="calcDraw.main"
       :draw-sub="calcDraw.sub"
       :result="result ?? { won: false, prizeName: '', level: 0, amount: 0, drawNumbers: '' }"

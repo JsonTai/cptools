@@ -22,7 +22,7 @@ const gameName = computed(() => props.game === 'ssq' ? '双色球' : '超级大�
     <div class="mx-4 mt-4 rounded-2xl bg-gradient-to-br from-lottery-redDark to-red-700 text-white p-5 shadow-card">
       <div class="text-lg font-bold">{{ gameName }} · 奖级规则</div>
       <div class="text-xs text-white/75 mt-2 leading-relaxed">
-        <template v-if="game === 'ssq'">红球 1-33 选 6 个，蓝球 1-16 选 1 个。每周二、四、日开奖。三等奖及以上为固定奖，一二等奖为浮动奖。</template>
+        <template v-if="game === 'ssq'">红球 1-33 选 6 个，蓝球 1-16 选 1 个。每周二、四、日开奖。三等奖至六等奖为固定奖，一、二等奖为浮动奖。</template>
         <template v-else>前区 01-35 选 5 个，后区 01-12 选 2 个。每周一、三、六开奖。三等奖至九等奖为固定奖，一二等奖为浮动奖；追加投注中一二等奖可多得80%浮动奖奖金。</template>
       </div>
     </div>

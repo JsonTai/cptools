@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { GameType, HistoryData } from './types'
-import { getBuiltin, loadHistory, currentIssue, fetchDrawDetail, detailFromSnapshot, prefetchDrawStore, getDrawCached } from './lib/datasource'
+import { getBuiltin, loadHistory, currentIssue, detailFromSnapshot, prefetchDrawStore, getDrawCached } from './lib/datasource'
 import { analyzeSSQ, analyzeDLT } from './lib/analysis'
 import { checkWin } from './lib/prize'
 import { localDateKey } from './lib/model'
@@ -42,7 +42,9 @@ const tabs = [
   { key: 'rules', label: '规则' },
 ]
 
-const issue = computed(() => currentIssue(game.value, history.value))
+// 分钟级时钟：开奖时刻/跨天时 issue 能自动重算，倒计时到点后自动切到下一期
+const nowMinuteTick = computed(() => Math.floor(nowTick.value / 60000) * 60000)
+const issue = computed(() => currentIssue(game.value, history.value, new Date(nowMinuteTick.value)))
 const drawDateText = computed(() => {
   const d = issue.value.drawDate
   const w = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]
@@ -94,29 +96,28 @@ function init() { return refreshData() }
 async function checkAll() {
   checking.value = true
   try {
-    // 一次性并发预取两彩种数据到缓存，避免逐条串行请求
-    await prefetchDrawStore()
-    // 缓存命中本地判定；仅极少数缺失期才单独拉取（并发）
-    const missing = records.value.filter(r =>
-      (r.game === 'ssq' ? history.value.ssq : history.value.dlt).some(d => d.no === r.targetNo)
-    )
-    await Promise.all(missing.map(async r => {
-      // drawStore 由 fetchDrawDetail 按需填充；已缓存则立即返回
-      if (!getDrawCached(r.game, r.targetNo)) await fetchDrawDetail(r.game, r.targetNo)
-    }))
-    for (const r of records.value) {
-      const list = r.game === 'ssq' ? history.value.ssq : history.value.dlt
-      const drawn = list.find(d => d.no === r.targetNo)
-      if (!drawn) { r.checked = false; r.result = null; continue }
-      let detail = getDrawCached(r.game, r.targetNo) ?? detailFromSnapshot(r.game, r.targetNo, history.value)
-      if (!detail) continue
-      r.result = checkWin(r, detail)
-      r.checked = true
-    }
-    records.value = [...records.value]
+    // 先用手头已有数据（联网历史 / 缓存 / 内置快照）立即判奖，离线也可即时出结果
+    applyCheckResults()
+    // 联网预取（最多等 4 秒）补全最新开奖明细，再核对一次
+    await Promise.race([prefetchDrawStore(), new Promise(res => setTimeout(res, 4000))])
+    applyCheckResults()
   } finally {
     checking.value = false
   }
+}
+
+/** 按当前历史与缓存判定所有记录的中奖结果 */
+function applyCheckResults() {
+  for (const r of records.value) {
+    const list = r.game === 'ssq' ? history.value.ssq : history.value.dlt
+    const drawn = list.find(d => d.no === r.targetNo)
+    if (!drawn) { r.checked = false; r.result = null; continue }
+    const detail = getDrawCached(r.game, r.targetNo) ?? detailFromSnapshot(r.game, r.targetNo, history.value)
+    if (!detail) continue
+    r.result = checkWin(r, detail)
+    r.checked = true
+  }
+  records.value = [...records.value]
 }
 
 /** 待弹的中奖记录队列（每条只弹一次） */
@@ -216,14 +217,14 @@ function deleteRec(id: string) {
 }
 
 /** 保存算奖结果为选号记录（已开奖期，直接带判奖结果） */
-function saveCalcRecord(p: { game: GameType; issueNo: string; date: string; main: number[]; sub: number[]; result: WinResult }) {
+function saveCalcRecord(p: { game: GameType; issueNo: string; date: string; main: number[]; sub: number[]; addon?: boolean; result: WinResult }) {
   const rec: StoredRecord = {
     id: genId(),
     game: p.game,
     targetNo: p.issueNo,
     targetDate: p.date,
     createdAt: Date.now(),
-    addon: false,
+    addon: p.game === 'dlt' ? !!p.addon : false,
     source: 'manual',
     checked: true,
     result: p.result,
@@ -242,6 +243,19 @@ function switchGame(g: GameType) {
   if (tab.value === 2) gameFilter.value = g
 }
 
+// 到开奖时刻/跨天时（同一彩种下期号推进），后台自动刷新最新开奖结果
+watch([() => game.value, () => issue.value.no], ([g, no], [prevG, prevNo]) => {
+  if (prevG === g && prevNo && no && prevNo !== no) refreshData()
+})
+
+/** 回到前台时校准时间并刷新数据（后台挂起期间可能已开奖） */
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    nowTick.value = Date.now()
+    refreshData()
+  }
+}
+
 onMounted(() => {
   // Android 壳返回键：非选号页先切回选号页，返回 true 表示已处理
   ;(window as any).__nativeBack = () => {
@@ -251,10 +265,12 @@ onMounted(() => {
     }
     return false
   }
+  document.addEventListener('visibilitychange', onVisibilityChange)
   init()
   tickTimer = setInterval(() => { nowTick.value = Date.now() }, 1000)
 })
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   if (tickTimer) clearInterval(tickTimer)
 })
 </script>
